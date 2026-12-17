@@ -43,6 +43,7 @@ jobs:
           # pyramid 是 python flavor 专用模块，java32 不依赖它；
           # 但它配置阶段就读 local.properties 且写死了 Windows 的 Python 路径，直接排除
           sed -i "s/include ':pyramid'//" settings.gradle
+          sed -i '/project(":pyramid")/d' app/build.gradle
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
           cat settings.gradle
 
