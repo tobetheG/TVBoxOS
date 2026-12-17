@@ -10,20 +10,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 1) 先切 JDK 17（新版 sdkmanager 要求 JDK 17+，runner 默认不一定是 17）
+      # 1) 先切 JDK 17（新版 sdkmanager 要求 JDK 17+）
       - name: Set up JDK 17 for sdkmanager
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 2) 装 SDK（显式指定 packages，默认的 tools 包已被 Google 下线）
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-33 build-tools;33.0.2'
 
-      - name: Install SDK platform 33
-        run: sdkmanager "platforms;android-33" "build-tools;33.0.2"
-
-      # 2) 再切 JDK 11 编译（Gradle 7.5 + AGP 7.2.2 用 JDK 17 会报错）
+      # 3) 再切 JDK 11 编译（Gradle 7.5 + AGP 7.2.2 用 JDK 17 会报错）
       - name: Set up JDK 11 for build
         uses: actions/setup-java@v4
         with:
