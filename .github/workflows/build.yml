@@ -6,6 +6,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -41,20 +42,34 @@ jobs:
       - name: Prepare project (drop python module, add local.properties)
         run: |
           # pyramid 是 python flavor 专用模块，java32 不依赖它；
-          # 但它配置阶段就读 local.properties 且写死了 Windows 的 Python 路径，直接排除
-          sed -i "s/include ':pyramid'//" settings.gradle
-          sed -i '/project(":pyramid")/d' app/build.gradle
+          # 它配置阶段就读 local.properties 且写死了 Windows 的 Python 路径。
+          # 必须同时删三处：settings.gradle 的 include、
+          # app/build.gradle 里 185~187 行三条 python*Implementation 依赖、
+          # 根 build.gradle 的 chaquo 插件（pyramid 专用，留着还要多下一次）。
+          # 只删 settings 不删依赖，就会报
+          # "Project with path ':pyramid' could not be found in project ':app'"
+          sed -i '/pyramid/d' settings.gradle app/build.gradle
+          sed -i '/chaquo/d' build.gradle
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          # 验证删干净了，没删干净直接在这里报错，别等 Gradle 配置阶段才炸
+          if grep -q pyramid settings.gradle app/build.gradle; then
+            echo "::error::pyramid references still present:"
+            grep -n pyramid settings.gradle app/build.gradle
+            exit 1
+          fi
+          echo "pyramid removed OK"
           cat settings.gradle
 
-      - name: Build java32 debug APK
+      - name: Build java32 (4.4 box) + java (64-bit) debug APKs
         run: |
           chmod +x gradlew
-          ./gradlew assembleJava32Debug --stacktrace
+          ./gradlew assembleJava32Debug assembleJavaDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: tvbox-java32-apk
-          path: app/build/outputs/apk/java32/debug/*.apk
+          name: tvbox-apks
+          path: |
+            app/build/outputs/apk/java32/debug/*.apk
+            app/build/outputs/apk/java/debug/*.apk
           if-no-files-found: error
